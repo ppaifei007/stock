@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>股票历史数据查询</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        header {
+            text-align: center;
+            padding: 30px 0;
+            color: #2c3e50;
+        }
+        
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+        }
+        
+        .subtitle {
+            font-size: 1.2rem;
+            color: #7f8c8d;
+            margin-bottom: 30px;
+        }
+        
+        .search-box {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 40px;
+        }
+        
+        .search-input {
+            padding: 15px 20px;
+            width: 300px;
+            border: none;
+            border-radius: 30px 0 0 30px;
+            font-size: 16px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+            outline: none;
+        }
+        
+        .search-btn {
+            padding: 15px 25px;
+            background: #3498db;
+            color: white;
+            border: none;
+            border-radius: 0 30px 30px 0;
+            cursor: pointer;
+            font-size: 16px;
+            transition: background 0.3s;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+        }
+        
+        .search-btn:hover {
+            background: #2980b9;
+        }
+        
+        .market-select {
+            padding: 15px;
+            border: none;
+            border-radius: 30px;
+            margin-left: 10px;
+            font-size: 16px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+            outline: none;
+        }
+        
+        .chart-container {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            margin-bottom: 30px;
+        }
+        
+        .table-container {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            overflow-x: auto;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        
+        th, td {
+            padding: 12px 15px;
+            text-align: center;
+            border-bottom: 1px solid #ddd;
+        }
+        
+        th {
+            background-color: #3498db;
+            color: white;
+        }
+        
+        tr:hover {
+            background-color: #f5f5f5;
+        }
+        
+        .stock-info {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        
+        .info-card {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+            margin-bottom: 20px;
+            flex: 1;
+            min-width: 200px;
+            margin-right: 20px;
+            text-align: center;
+        }
+        
+        .info-card:last-child {
+            margin-right: 0;
+        }
+        
+        .info-card h3 {
+            color: #7f8c8d;
+            margin-bottom: 10px;
+            font-size: 1rem;
+        }
+        
+        .info-card p {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+        
+        .positive {
+            color: #2ecc71;
+        }
+        
+        .negative {
+            color: #e74c3c;
+        }
+        
+        @media (max-width: 768px) {
+            .search-box {
+                flex-direction: column;
+                align-items: center;
+            }
+            
+            .market-select {
+                margin-left: 0;
+                margin-top: 10px;
+            }
+            
+            .stock-info {
+                flex-direction: column;
+            }
+            
+            .info-card {
+                margin-right: 0;
+                margin-bottom: 15px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>股票历史数据查询</h1>
+            <p class="subtitle">输入A股或H股代码，查看近5年股价走势和月度收盘价</p>
+        </header>
+        
+        <div class="search-box">
+            <input type="text" class="search-input" placeholder="输入股票代码（如：000001）" id="stockCode">
+            <select class="market-select" id="marketSelect">
+                <option value="A">A股</option>
+                <option value="H">H股</option>
+            </select>
+            <button class="search-btn" onclick="searchStock()">
+                <i class="fas fa-search"></i> 查询
+            </button>
+        </div>
+        
+        <div class="stock-info">
+            <div class="info-card">
+                <h3>当前股价</h3>
+                <p id="currentPrice">--</p>
+            </div>
+            <div class="info-card">
+                <h3>近5年涨幅</h3>
+                <p id="fiveYearChange">--</p>
+            </div>
+            <div class="info-card">
+                <h3>52周最高</h3>
+                <p id="yearHigh">--</p>
+            </div>
+            <div class="info-card">
+                <h3>52周最低</h3>
+                <p id="yearLow">--</p>
+            </div>
+        </div>
+        
+        <div class="chart-container">
+            <canvas id="stockChart"></canvas>
+        </div>
+        
+        <div class="table-container">
+            <h2>近5年月度收盘价</h2>
+            <table id="priceTable">
+                <thead>
+                    <tr>
+                        <th>年月</th>
+                        <th>收盘价</th>
+                        <th>涨跌幅</th>
+                        <th>年月</th>
+                        <th>收盘价</th>
+                        <th>涨跌幅</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- 数据将通过JavaScript动态生成 -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        // 模拟股票数据生成函数
+        function generateMockStockData(code, market) {
+            const basePrice = market === 'A' ? 
+                (parseInt(code) % 100 + 10) : 
+                (parseInt(code) % 100 + 10) * 1.2;
+            
+            const data = [];
+            const tableData = [];
+            const now = new Date();
+            const currentPrice = basePrice * (0.9 + Math.random() * 0.2);
+            
+            // 生成5年数据
+            for (let i = 60; i >= 0; i--) {
+                const date = new Date();
+                date.setMonth(now.getMonth() - i);
+                
+                // 模拟股价波动
+                const volatility = 0.8 + Math.random() * 0.4;
+                const price = basePrice * volatility;
+                
+                if (i % 12 === 0) {
+                    tableData.push({
+                        date: `${date.getFullYear()}-${(date.getMonth() + 1).toString().padStart(2, '0')}`,
+                        price: price.toFixed(2)
+                    });
+                }
+                
+                data.push({
+                    date: date.toISOString().split('T')[0],
+                    price: price
+                });
+            }
+            
+            // 计算其他信息
+            const fiveYearChange = ((currentPrice - data[0].price) / data[0].price * 100).toFixed(2) + '%';
+            const yearHigh = Math.max(...data.slice(-52).map(d => d.price)).toFixed(2);
+            const yearLow = Math.min(...data.slice(-52).map(d => d.price)).toFixed(2);
+            
+            return {
+                code: code,
+                market: market,
+                currentPrice: currentPrice.toFixed(2),
+                fiveYearChange: fiveYearChange,
+                yearHigh: yearHigh,
+                yearLow: yearLow,
+                history: data,
+                monthlyData: tableData
+            };
+        }
+        
+        // 搜索股票
+        function searchStock() {
+            const code = document.getElementById('stockCode').value;
+            const market = document.getElementById('marketSelect').value;
+            
+            if (!code) {
+                alert('请输入股票代码');
+                return;
+            }
+            
+            // 模拟API调用
+            const stockData = generateMockStockData(code, market);
+            
+            // 更新股票信息
+            document.getElementById('currentPrice').textContent = stockData.currentPrice;
+            document.getElementById('fiveYearChange').textContent = stockData.fiveYearChange;
+            document.getElementById('fiveYearChange').className = stockData.fiveYearChange.startsWith('-') ? 'negative' : 'positive';
+            document.getElementById('yearHigh').textContent = stockData.yearHigh;
+            document.getElementById('yearLow').textContent = stockData.yearLow;
+            
+            // 绘制图表
+            renderChart(stockData);
+            
+            // 更新表格
+            renderTable(stockData.monthlyData);
+        }
+        
+        // 绘制折线图
+        function renderChart(stockData) {
+            const ctx = document.getElementById('stockChart').getContext('2d');
+            
+            // 如果已有图表存在，则销毁它
+            if (window.stockChartInstance) {
+                window.stockChartInstance.destroy();
+            }
+            
+            const dates = stockData.history.map(item => item.date);
+            const prices = stockData.history.map(item => item.price);
+            
+            window.stockChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: dates,
+                    datasets: [{
+                        label: `${stockData.market}股 ${stockData.code} 股价`,
+                        data: prices,
+                        borderColor: '#3498db',
+                        backgroundColor: 'rgba(52, 152, 219, 0.1)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: `${stockData.market}股 ${stockData.code} 近5年股价走势`,
+                            font: {
+                                size: 16
+                            }
+                        },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false
+                        }
+                    },
+                    scales: {
+                        x: {
+                            ticks: {
+                                maxTicksLimit: 10
+                            }
+                        },
+                        y: {
+                            beginAtZero: false,
+                            title: {
+                                display: true,
+                                text: '价格 (元)'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        
+        // 渲染表格
+        function renderTable(monthlyData) {
+            const tableBody = document.querySelector('#priceTable tbody');
+            tableBody.innerHTML = '';
+            
+            // 将数据分成两列
+            const midIndex = Math.ceil(monthlyData.length / 2);
+            const firstColumn = monthlyData.slice(0, midIndex);
+            const secondColumn = monthlyData.slice(midIndex);
+            
+            for (let i = 0; i < midIndex; i++) {
+                const row = document.createElement('tr');
+                
+                // 第一列数据
+                if (firstColumn[i]) {
+                    const change = i > 0 ? 
+                        ((firstColumn[i].price - firstColumn[i-1].price) / firstColumn[i-1].price * 100).toFixed(2) + '%' : 
+                        '--';
+                    
+                    row.innerHTML += `
+                        <td>${firstColumn[i].date}</td>
+                        <td>${firstColumn[i].price}</td>
+                        <td class="${change.startsWith('-') ? 'negative' : 'positive'}">${change}</td>
+                    `;
+                } else {
+                    row.innerHTML += `<td></td><td></td><td></td>`;
+                }
+                
+                // 第二列数据
+                if (secondColumn[i]) {
+                    const change = i > 0 ? 
+                        ((secondColumn[i].price - secondColumn[i-1].price) / secondColumn[i-1].price * 100).toFixed(2) + '%' : 
+                        '--';
+                    
+                    row.innerHTML += `
+                        <td>${secondColumn[i].date}</td>
+                        <td>${secondColumn[i].price}</td>
+                        <td class="${change.startsWith('-') ? 'negative' : 'positive'}">${change}</td>
+                    `;
+                } else {
+                    row.innerHTML += `<td></td><td></td><td></td>`;
+                }
+                
+                tableBody.appendChild(row);
+            }
+        }
+        
+        // 初始化页面时显示示例数据
+        window.onload = function() {
+            const exampleData = generateMockStockData('000001', 'A');
+            renderChart(exampleData);
+            renderTable(exampleData.monthlyData);
+        };
+    </script>
+</body>
+</html>
